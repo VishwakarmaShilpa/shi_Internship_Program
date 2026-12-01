@@ -7,20 +7,24 @@ import './Board.css';
 export default class Board extends React.Component {
   constructor(props) {
     super(props);
-    const clients = this.getClients();
-    this.state = {
-      clients: {
-        backlog: clients.filter(client => !client.status || client.status === 'backlog'),
-        inProgress: clients.filter(client => client.status && client.status === 'in-progress'),
-        complete: clients.filter(client => client.status && client.status === 'complete'),
-      }
-    }
-    this.swimlanes = {
-      backlog: React.createRef(),
-      inProgress: React.createRef(),
-      complete: React.createRef(),
+    const clients = this.getClients().map(client =>
+    Object.assign({}, client, { status: 'backlog' })
+  );
+
+  this.state = {
+    clients: {
+      backlog: clients,
+      inProgress: [],
+      complete: [],
     }
   }
+  this.swimlanes = {
+    backlog: React.createRef(),
+    inProgress: React.createRef(),
+    complete: React.createRef(),
+  }
+}
+
   getClients() {
     return [
       ['1','Stark, White and Abbott','Cloned Optimal Architecture', 'in-progress'],
@@ -49,6 +53,41 @@ export default class Board extends React.Component {
       description: companyDetails[2],
       status: companyDetails[3],
     }));
+  }
+
+  componentDidMount() {
+    // tell Dragula which 3 containers cards can move between
+    this.drake = Dragula([
+      this.swimlanes.backlog.current,
+      this.swimlanes.inProgress.current,
+      this.swimlanes.complete.current,
+    ]);
+
+    // runs every time a card is dropped
+    this.drake.on('drop', (card, targetLane) => {
+      let newStatus = 'backlog';
+      let newColor = 'Card-grey';
+
+      if (targetLane === this.swimlanes.inProgress.current) {
+        newStatus = 'in-progress';
+        newColor = 'Card-blue';
+      } else if (targetLane === this.swimlanes.complete.current) {
+        newStatus = 'complete';
+        newColor = 'Card-green';
+      }
+
+      // remove the old colour, add the new one
+      card.classList.remove('Card-grey', 'Card-blue', 'Card-green');
+      card.classList.add(newColor);
+      card.dataset.status = newStatus;
+    });
+  }
+
+  componentWillUnmount() {
+    // clean up Dragula when the board is removed from the page
+    if (this.drake) {
+      this.drake.destroy();
+    }
   }
   renderSwimlane(name, clients, ref) {
     return (
